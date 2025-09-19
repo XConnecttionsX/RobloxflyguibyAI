@@ -1,0 +1,217 @@
+-- Ultimate Camera-Follow Fly (with vertical movement)
+local player = game.Players.LocalPlayer
+local plrGui = player:WaitForChild("PlayerGui")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local flying = false
+local speed = 50
+local hrp = player.Character:WaitForChild("HumanoidRootPart")
+local humanoid = player.Character:WaitForChild("Humanoid")
+local bv, bg
+
+player.CharacterAdded:Connect(function(char)
+    hrp = char:WaitForChild("HumanoidRootPart")
+    humanoid = char:WaitForChild("Humanoid")
+end)
+
+-- ==================== GUI ====================
+local screenGui = Instance.new("ScreenGui", plrGui)
+screenGui.Name = "UltimateFlyGUI"
+
+local panel = Instance.new("Frame", screenGui)
+panel.Size = UDim2.new(0,260,0,160)
+panel.Position = UDim2.new(0.5,-130,0,20)
+panel.BackgroundColor3 = Color3.fromRGB(30,30,30)
+local panelCorner = Instance.new("UICorner", panel)
+panelCorner.CornerRadius = UDim.new(0,12)
+
+-- Header
+local header = Instance.new("Frame", panel)
+header.Size = UDim2.new(1,0,0,25)
+header.BackgroundColor3 = Color3.fromRGB(50,50,50)
+local headerCorner = Instance.new("UICorner", header)
+headerCorner.CornerRadius = UDim.new(0,12)
+local headerLabel = Instance.new("TextLabel", header)
+headerLabel.Size = UDim2.new(1,0,1,0)
+headerLabel.BackgroundTransparency = 1
+headerLabel.Text = "Ultimate Fly"
+headerLabel.TextColor3 = Color3.fromRGB(255,255,255)
+headerLabel.Font = Enum.Font.GothamBold
+headerLabel.TextSize = 18
+
+-- Close & Hide
+local closeBtn = Instance.new("TextButton", header)
+closeBtn.Size = UDim2.new(0,25,0,25)
+closeBtn.Position = UDim2.new(1,-30,0,0)
+closeBtn.Text = "X"
+closeBtn.BackgroundColor3 = Color3.fromRGB(170,0,0)
+closeBtn.TextColor3 = Color3.fromRGB(255,255,255)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 18
+local closeCorner = Instance.new("UICorner", closeBtn)
+closeCorner.CornerRadius = UDim.new(0,5)
+closeBtn.MouseButton1Click:Connect(function() screenGui:Destroy() end)
+
+local hideBtn = Instance.new("TextButton", header)
+hideBtn.Size = UDim2.new(0,25,0,25)
+hideBtn.Position = UDim2.new(1,-60,0,0)
+hideBtn.Text = "-"
+hideBtn.BackgroundColor3 = Color3.fromRGB(100,100,100)
+hideBtn.TextColor3 = Color3.fromRGB(255,255,255)
+hideBtn.Font = Enum.Font.GothamBold
+hideBtn.TextSize = 18
+
+local unhideBtn = Instance.new("TextButton", screenGui)
+unhideBtn.Size = UDim2.new(0,100,0,40)
+unhideBtn.Position = UDim2.new(0.5,-50,0,10)
+unhideBtn.Text = "Unhide GUI"
+unhideBtn.BackgroundColor3 = Color3.fromRGB(0,170,255)
+unhideBtn.TextColor3 = Color3.fromRGB(255,255,255)
+unhideBtn.Font = Enum.Font.GothamBold
+unhideBtn.TextSize = 18
+unhideBtn.Visible = false
+
+hideBtn.MouseButton1Click:Connect(function()
+    panel.Visible = false
+    unhideBtn.Visible = true
+end)
+unhideBtn.MouseButton1Click:Connect(function()
+    panel.Visible = true
+    unhideBtn.Visible = false
+end)
+
+-- Fly Button
+local flyBtn = Instance.new("TextButton", panel)
+flyBtn.Size = UDim2.new(0,200,0,40)
+flyBtn.Position = UDim2.new(0.5,-100,0.25,0)
+flyBtn.Text = "Fly"
+flyBtn.BackgroundColor3 = Color3.fromRGB(0,170,255)
+flyBtn.TextColor3 = Color3.fromRGB(255,255,255)
+flyBtn.Font = Enum.Font.GothamBold
+flyBtn.TextSize = 20
+local flyCorner = Instance.new("UICorner", flyBtn)
+flyCorner.CornerRadius = UDim.new(0,8)
+
+-- Speed Slider
+local sliderFrame = Instance.new("Frame", panel)
+sliderFrame.Size = UDim2.new(0,200,0,25)
+sliderFrame.Position = UDim2.new(0.5,-100,0.6,0)
+sliderFrame.BackgroundColor3 = Color3.fromRGB(60,60,60)
+local sliderCorner = Instance.new("UICorner", sliderFrame)
+sliderCorner.CornerRadius = UDim.new(0,8)
+
+local sliderBar = Instance.new("Frame", sliderFrame)
+sliderBar.Size = UDim2.new(0.25,0,1,0)
+sliderBar.BackgroundColor3 = Color3.fromRGB(0,170,255)
+local sliderBarCorner = Instance.new("UICorner", sliderBar)
+sliderBarCorner.CornerRadius = UDim.new(0,8)
+
+local speedLabel = Instance.new("TextLabel", panel)
+speedLabel.Size = UDim2.new(0,200,0,25)
+speedLabel.Position = UDim2.new(0.5,-100,0.85,0)
+speedLabel.BackgroundTransparency = 1
+speedLabel.TextColor3 = Color3.fromRGB(255,255,255)
+speedLabel.Font = Enum.Font.GothamBold
+speedLabel.TextSize = 18
+speedLabel.Text = "Speed: "..speed
+
+-- Slider Drag
+local draggingSlider = false
+local function updateSlider(inputX)
+    local posX = math.clamp(inputX - sliderFrame.AbsolutePosition.X,0,sliderFrame.AbsoluteSize.X)
+    sliderBar.Size = UDim2.new(posX/sliderFrame.AbsoluteSize.X,0,1,0)
+    speed = 50 + (posX/sliderFrame.AbsoluteSize.X)*150
+    speedLabel.Text = "Speed: "..math.floor(speed)
+end
+sliderFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        draggingSlider = true
+        updateSlider(input.Position.X)
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if draggingSlider and (input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch) then
+        updateSlider(input.Position.X)
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+        draggingSlider = false
+    end
+end)
+
+-- Panel Drag
+local dragging = false
+local dragInput, dragStart, startPos
+local function updateDrag(input)
+    local delta = input.Position - dragStart
+    panel.Position = UDim2.new(
+        startPos.X.Scale,
+        startPos.X.Offset + delta.X,
+        startPos.Y.Scale,
+        startPos.Y.Offset + delta.Y
+    )
+end
+header.InputBegan:Connect(function(input)
+    if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = panel.Position
+        input.Changed:Connect(function()
+            if input.UserInputState==Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+header.InputChanged:Connect(function(input)
+    if input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch then dragInput = input end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input==dragInput then updateDrag(input) end
+end)
+
+-- Fly Toggle
+flyBtn.MouseButton1Click:Connect(function()
+    flying = not flying
+    humanoid.PlatformStand = flying
+    hrp.CanCollide = not flying
+    flyBtn.Text = flying and "Unfly" or "Fly"
+    flyBtn.BackgroundColor3 = flying and Color3.fromRGB(255,80,80) or Color3.fromRGB(0,170,255)
+    if flying then
+        bv = Instance.new("BodyVelocity")
+        bv.MaxForce = Vector3.new(1e5,1e5,1e5)
+        bv.Velocity = Vector3.new(0,0,0)
+        bv.Parent = hrp
+
+        bg = Instance.new("BodyGyro")
+        bg.MaxTorque = Vector3.new(1e5,1e5,1e5)
+        bg.D = 10
+        bg.P = 2000
+        bg.CFrame = hrp.CFrame
+        bg.Parent = hrp
+    else
+        if bv then bv:Destroy() bv=nil end
+        if bg then bg:Destroy() bg=nil end
+    end
+end)
+
+-- ================== Fly Movement ==================
+RunService.RenderStepped:Connect(function()
+    if flying and hrp then
+        local cam = workspace.CurrentCamera
+        local moveDir = humanoid.MoveDirection
+
+        -- Camera relative movement
+        local camCF = CFrame.new(Vector3.new(), cam.CFrame.LookVector)
+        local dir = camCF:VectorToWorldSpace(Vector3.new(moveDir.X, moveDir.Y, moveDir.Z))
+        if dir.Magnitude > 0 then
+            bv.Velocity = dir.Unit * speed
+        else
+            bv.Velocity = Vector3.new(0,0,0)
+        end
+
+        -- Rotate character to camera horizontal
+        local look = CFrame.new(hrp.Position, hrp.Position + Vector3.new(cam.CFrame.LookVector.X,0,cam.CFrame.LookVector.Z))
+        bg.CFrame = look
+    end
+end)
